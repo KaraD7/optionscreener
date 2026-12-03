@@ -5,6 +5,7 @@ import {
   getOptionMeta,
   getDailyCloses,
   getChainForDate,
+  getFundamentals,
 } from '../../../lib/yahoo';
 
 export const runtime = 'nodejs';
@@ -71,9 +72,10 @@ export async function GET(req) {
   }
 
   try {
-    const [meta, closes] = await Promise.all([
+    const [meta, closes, fundamentals] = await Promise.all([
       getOptionMeta(ticker),
       getDailyCloses(ticker).catch(() => []),
+      getFundamentals(ticker), // never throws; null when unavailable
     ]);
 
     const spot = meta.spot;
@@ -202,6 +204,7 @@ export async function GET(req) {
         band52w: hvBand,
         atmIv,
       },
+      fundamentals,
       bestCall,
       bestPut,
       rows,

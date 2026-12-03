@@ -5,6 +5,7 @@ import Screener from './components/Screener';
 import Analyzer from './components/Analyzer';
 import Insiders from './components/Insiders';
 import Favorites from './components/Favorites';
+import TopCheap from './components/TopCheap';
 import { LanguageProvider, useLanguage } from './components/LanguageContext';
 import { FavoritesProvider, useFavorites } from './components/FavoritesContext';
 import pkg from '../package.json';
@@ -53,11 +54,21 @@ function AppBody() {
           {t('tabInsiders')}
           <span>{t('tabInsidersSub')}</span>
         </button>
+        <button className={tab === 'topcheap' ? 'on' : ''} onClick={() => setTab('topcheap')}>
+          {t('tabTopCheap')}
+          <span>{t('tabTopCheapSub')}</span>
+        </button>
         <button className={tab === 'favorites' ? 'on' : ''} onClick={() => setTab('favorites')}>
           {t('tabFavorites')}
           {alertCount > 0 && <span className="tabbadge">{alertCount}</span>}
           <span>{t('tabFavoritesSub')}</span>
         </button>
+      </div>
+
+      {/* Kept mounted (just hidden) so a scan survives clicking a row to open
+          the Screener and coming back — a full scan takes tens of seconds. */}
+      <div hidden={tab !== 'topcheap'}>
+        <TopCheap onOpenInScreener={openInScreener} />
       </div>
 
       {tab === 'screener' ? (
@@ -66,9 +77,9 @@ function AppBody() {
         <Analyzer />
       ) : tab === 'insiders' ? (
         <Insiders onOpenInScreener={openInScreener} />
-      ) : (
+      ) : tab === 'favorites' ? (
         <Favorites onOpenInScreener={openInScreener} />
-      )}
+      ) : null}
     </div>
   );
 }
