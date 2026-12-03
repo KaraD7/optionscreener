@@ -73,7 +73,10 @@ Yahoo Finance (`lib/yahoo.js`) is unofficial and isolated from the rest of the
 app on purpose. If it starts failing (Vercel datacenter IPs get rate-limited),
 swap that one file for Tradier's free API without touching anything else —
 the API route only expects `{ spot, expirations[], calls[], puts[], closes[] }`
-back from it. The EDGAR insider layer (`lib/edgar.js`) and the favorites DB
+back from it, plus an optional `getFundamentals()` →
+`{ trailingPE, forwardPE, pegRatio, earningsGrowth }` (each number-or-null; the
+whole call returns `null` on failure and must never throw into a scan). The
+EDGAR insider layer (`lib/edgar.js`) and the favorites DB
 layer (`lib/db.js`) follow the same isolation pattern — one file each, swap
 freely. `lib/db.js` is single-user (one row, id `singleton`) because the
 passcode gate is the privacy boundary; if the app ever needs multiple users,

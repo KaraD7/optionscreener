@@ -6,6 +6,20 @@ import { analyze } from '../../lib/analysis';
 import Info from './Info';
 import { useLanguage } from './LanguageContext';
 import { useFavorites } from './FavoritesContext';
+import { valuationRead } from '../../lib/valuation';
+
+const TONE_COLOR = { good: 'var(--cheap)', ok: 'var(--warm)', bad: 'var(--rich)' };
+
+function ValStat({ label, info, value, tone, digits = 1, t }) {
+  return (
+    <div className="stat">
+      <div className="k">{label} <Info text={info} /></div>
+      <div className="v" style={{ color: tone ? TONE_COLOR[tone] : 'var(--muted)' }}>
+        {value != null ? value.toFixed(digits) : t('valNa')}
+      </div>
+    </div>
+  );
+}
 
 function Star({ on, onClick, title }) {
   return (
@@ -307,6 +321,16 @@ export default function Screener({ preset }) {
               <div className="k">{t('hvBand')}</div>
               <div className="v">{data.hv.band52w ? `${pct(data.hv.band52w.min)}–${pct(data.hv.band52w.max)}` : '—'}</div>
             </div>
+            {(() => {
+              const val = valuationRead(data.fundamentals);
+              return (
+                <>
+                  <ValStat label={t('statPe')} info={t('peInfo')} value={val?.pe} tone={val?.peTone} t={t} />
+                  <ValStat label={t('statFwdPe')} info={t('fwdPeInfo')} value={val?.fpe} tone={val?.fpeTone} t={t} />
+                  <ValStat label={t('statPeg')} info={t('pegInfo')} value={val?.peg} tone={val?.pegTone} digits={2} t={t} />
+                </>
+              );
+            })()}
           </div>
 
           {data.rows.length === 0 && (

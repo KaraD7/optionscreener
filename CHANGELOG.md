@@ -5,6 +5,35 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-03
+### Added
+- **P/E, Forward P/E and PEG** in the Screener's summary strip, colour-coded
+  with the usual screener thresholds (PEG < 1 cheap for its growth, 1–2 fair,
+  > 2 expensive; P/E < 15 / 15–25 / > 25) and explained in tooltips. Data comes
+  from Yahoo's `quoteSummary` via a new `getFundamentals()` in `lib/yahoo.js`.
+  Missing values (no PEG for ETFs, no P/E for loss-makers, negative growth) are
+  shown as "n/a" — never guessed. A failed fundamentals call can't break a scan.
+- **"Cheap options" tab** — scans a list of tickers (your favorites + liquid
+  defaults, or your own list, up to 20) and ranks the cheapest-volatility
+  contracts (lowest IV/HV). Cheap vol alone isn't enough, so candidates go
+  through the same verdict engine as the Screener and must clear a minimum
+  chance of profit (default 30%). Filters: side, horizon (7d / 50–60d / ~90d /
+  3m+, default ~90d), min chance, "PEG ≤ 2 only", and rank by cheapest vol /
+  best chance / best deal. Delta window 0.2–0.7 (no lottery tickets, no deep-ITM
+  stock substitutes); max 2 contracts per ticker and one per expiry. P/E and PEG
+  are shown per row; click a row to open the ticker in the Screener, or star it
+  to save the contract. The tab stays mounted, so a scan survives a round trip
+  to the Screener.
+- New pure modules `lib/valuation.js` and `lib/topcheap.js`. Full EN/BG strings.
+
+### Fixed
+- **Intermittent 502s on concurrent cold requests.** The Yahoo cookie+crumb
+  handshake in `lib/yahoo.js` wasn't safe under concurrency: simultaneous cold
+  requests each fetched their own cookie and overwrote the shared pair, leaving
+  a mismatched cookie/crumb that Yahoo rejects with 401. The handshake is now
+  single-flight and publishes the pair atomically. The new scan also retries a
+  failed ticker once.
+
 ## [2.0.0] - 2026-07-05
 ### Added
 - **Server-persisted favorites** (Vercel Postgres). Saved tickers and options

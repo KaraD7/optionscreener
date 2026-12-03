@@ -349,3 +349,12 @@ th.starcol, td.starcol { width: 30px; padding-left: 4px; padding-right: 0; text-
 .syncpill.saving { color: var(--warm); }
 .syncpill.synced { color: var(--cheap); }
 .syncpill.error { color: var(--rich); }
+
+/* ---- top cheap options tab ---- */
+.tcuniverse { margin-top: 12px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+.tcuniverse span { color: var(--faint); }
+.tcwarn { color: var(--warm); font-size: 12.5px; }
+.tcprogress { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 12px; color: var(--muted); }
+.tcbar { flex: 1; height: 6px; background: var(--panel-2); border-radius: 3px; overflow: hidden; }
+.tcbar > div { height: 100%; background: var(--cheap); transition: width 0.25s; }
+.tcrows tbody tr { cursor: pointer; }

@@ -1,9 +1,9 @@
 # Architecture
 
 ## Overview
-Next.js 16 (App Router), deployed on Vercel. Four features share the same UI
+Next.js 16 (App Router), deployed on Vercel. Five features share the same UI
 shell and formatting/math utilities: the Screener, the Trade analyzer, the
-Insiders tab, and the Favorites tab.
+Insiders tab, the Cheap options tab, and the Favorites tab.
 
 Two optional backend systems were added in v2.0.0, **both off by default and
 degrading gracefully** so the app still runs with zero configuration:
@@ -58,6 +58,14 @@ degrading gracefully** so the app still runs with zero configuration:
    - `getOptionMeta` → spot price + list of expiration dates.
    - `getDailyCloses` → 1y of daily closes (for HV).
    - `getChainForDate` → per-expiration calls/puts.
+   - `getFundamentals` → `{trailingPE, forwardPE, pegRatio, earningsGrowth}`
+     from `quoteSummary` (modules `defaultKeyStatistics`, `summaryDetail`,
+     `financialData`). Every field is number-or-null and a failure returns
+     `null` rather than throwing, so fundamentals can never break a scan.
+     Returned in the payload as `fundamentals`; `lib/valuation.js` turns it
+     into tones (PEG < 1 / 1–2 / > 2, P/E < 15 / 15–25 / > 25) for the
+     Screener's P/E · Fwd P/E · PEG stats. No value is ever derived or guessed
+     (ETFs and negative-growth names simply show "n/a").
 3. Route computes, per contract: Black-Scholes Greeks (`lib/blackscholes.js`),
    IV/HV ratio (`lib/volatility.js` for HV), breakeven.
 4. Filters, applied to the whole contract table (not just Best call/put):
@@ -128,6 +136,30 @@ Fully client-side, zero network calls. `lib/analysis.js`:
    overrides everything if IV is rich, "Long-shot" overrides everything if POP
    is very low, regardless of how cheap the volatility looks.
 
+## Data flow — Cheap options tab
+Client-orchestrated; no new API route (reuses `/api/options`).
+1. `TopCheap.jsx` builds a universe: the user's own comma-separated list, or
+   favorites + `DEFAULT_UNIVERSE` (liquid names), capped at `MAX_UNIVERSE`
+   (20) per run.
+2. It scans with a small worker pool (`CONCURRENCY` = 2, since each ticker
+   already fans out ~30 Yahoo calls server-side), one retry per failed ticker,
+   with a progress bar. Failed tickers are listed, not silently dropped.
+3. `lib/topcheap.js` `candidatesFor()` keeps rows with a reliable IV/HV and a
+   |delta| in 0.2–0.7 (below = lottery ticket, above = deep-ITM stock
+   substitute that would otherwise dominate a lowest-IV/HV ranking), and runs
+   each through `lib/analysis.js` `analyze()` — the same verdict engine as the
+   Screener — attaching chance of profit and deal score.
+4. `pickTop()` filters (side, DTE bucket from `lib/periods.js` — default ~90d,
+   min chance of profit — default 30% because cheap vol on a long-shot is just a
+   cheaper bad bet, optional "PEG ≤ 2" via `lib/valuation.js` `pegOk()`, which
+   lets a missing PEG pass so ETFs don't vanish), sorts (cheapest vol / best
+   chance / best deal) and diversifies: ≤ 2 rows per ticker, never two strikes
+   of the same ticker/side/expiry.
+5. The component is rendered once in `app/page.js` and only *hidden* when
+   another tab is active, so scan results survive clicking a row (which opens
+   that ticker in the Screener via the shared `preset` mechanism) and coming
+   back. Rows can be starred through the same `FavoritesContext`.
+
 ## Passcode gate (optional)
 `middleware.js` runs on the Edge for every request except Next internals, the
 `/unlock` page, `/api/unlock`, and a few static files (see its `matcher`).
@@ -193,6 +225,10 @@ reuse the existing `/api/options` route).
 `STORAGE_KEY` (localStorage key + version suffix).
 `lib/auth.js`: `AUTH_COOKIE`, cookie TTL. `app/api/unlock/route.js`: `TTL_MS`.
 `lib/db.js`: `ROW_ID` (single-row id).
+`lib/topcheap.js`: `MIN_DELTA` / `MAX_DELTA`, `DEFAULT_UNIVERSE`,
+`MAX_UNIVERSE`, `pickTop` defaults (`perTicker`, `limit`, `minPop`).
+`app/components/TopCheap.jsx`: `CONCURRENCY`, default horizon.
+`lib/valuation.js`: PEG / P/E tone thresholds.
 
 ## Internationalization
 `lib/i18n.js` holds a flat `{ en: {...}, bg: {...} }` dictionary and
@@ -220,6 +256,13 @@ call `t('key')` (components) or `t(lang, 'key')` (lib/analysis.js).
   runs open + localStorage-only.
 
 ## Known fragility
+The Yahoo cookie+crumb handshake is **single-flight** (`ensureCrumb` shares one
+in-flight `doHandshake()` promise and publishes cookie and crumb together).
+It used to be unguarded: two concurrent cold requests each fetched their own
+cookie and overwrote the shared pair, producing a mismatched cookie/crumb that
+Yahoo rejects with 401 → intermittent 502s, which the multi-ticker Cheap
+options scan exposed. Keep any new Yahoo call going through `yfetch`.
+
 Yahoo Finance is unofficial. If Vercel's datacenter IPs get rate-limited,
 `lib/yahoo.js` is the single file to replace (with Tradier's free API or
 similar) — the rest of the app only depends on the shape it returns.
